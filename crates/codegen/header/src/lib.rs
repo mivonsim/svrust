@@ -6,6 +6,7 @@ use std::path::Path;
 use sv_ir::{
     datatype::{DataType, ValueKind},
     design::{Design, PortDirection, PortInfo},
+    process::Statement,
 };
 
 /// Hasil codegen header C++ per modul.
@@ -42,6 +43,30 @@ impl HppHeaderGenerator {
         let nama_modul = &design.name;
         let mut kode = String::new();
 
+        // Hitung jumlah segment (split at Delay) untuk deklarasi fungsi segment.
+        // Harus cocok dengan logika di codegen/cpp/src/lib.rs.
+        let mut seg_count = 0;
+        let mut has_stmt = false;
+        for process in &design.processes {
+            for stmt in &process.body {
+                if matches!(stmt, Statement::Delay { .. }) {
+                    if has_stmt {
+                        seg_count += 1;
+                        has_stmt = false;
+                    }
+                } else {
+                    has_stmt = true;
+                }
+            }
+            if has_stmt {
+                seg_count += 1;
+                has_stmt = false;
+            }
+        }
+        if seg_count == 0 {
+            seg_count = 1;
+        }
+
         kode.push_str("#pragma once\n\n");
         kode.push_str("#include <svrust/runtime.hpp>\n");
         kode.push_str("#include <cstdint>\n");
@@ -54,7 +79,10 @@ impl HppHeaderGenerator {
         kode.push_str("public:\n");
         kode.push_str(&format!("    {}();\n", nama_modul));
         kode.push_str("    void initialize();\n");
-        kode.push_str("    void evaluate();\n");
+        for i in 0..seg_count {
+            kode.push_str(&format!("    int evaluate_seg{}();\n", i));
+        }
+        kode.push_str("    int evaluate_dispatch(int seg);\n");
         kode.push_str("    void commit();\n\n");
 
         // Ports
@@ -96,7 +124,7 @@ impl HppHeaderGenerator {
         kode.push_str("    // Override tracking untuk procedural assign / deassign (LRM §14)\n");
         kode.push_str("    std::map<std::string, bool> override_active_;\n");
         kode.push_str("    // Nilai sebelumnya untuk deteksi perubahan sensitivitas (always @(sig))\n");
-        kode.push_str("    std::map<std::string, bool> prev_values_;\n");
+        kode.push_str("    std::map<std::string, std::string> prev_values_;\n");
         kode.push_str("};\n\n");
         kode.push_str("} // namespace svrust::generated\n");
 

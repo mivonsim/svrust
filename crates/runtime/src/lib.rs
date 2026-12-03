@@ -53,10 +53,13 @@ pub fn tulis_generated_main(
 int main(int argc, char** argv) {{
     svrust::generated::{module} top;
     top.initialize();
-    while (svrust::Scheduler::instance().has_pending_events() && !svrust::Scheduler::instance().is_finished()) {{
-        top.evaluate();
+    int seg = 0;
+    while (seg >= 0 && !svrust::Scheduler::instance().is_finished()) {{
+        seg = top.evaluate_dispatch(seg);
         top.commit();
-        svrust::Scheduler::instance().advance_delta();
+        if (seg >= 0 && !svrust::Scheduler::instance().is_finished()) {{
+            svrust::Scheduler::instance().advance_delta();
+        }}
     }}
     return 0;
 }}
@@ -354,6 +357,12 @@ struct Bits {
             }
             hex_result += hex[nibble];
         }
+        // Jika semua Z, tampilkan zz
+        bool all_z = true;
+        for (std::size_t i = 0; i < Width; i++) {
+            if (!is_z(i)) { all_z = false; break; }
+        }
+        if (all_z) return std::string(nibble_count, 'z');
         // Jika semua X, tampilkan xx
         bool all_x = true;
         for (std::size_t i = 0; i < Width; i++) {
@@ -492,14 +501,20 @@ const SCHEDULER_HPP: &str = r#"#pragma once
 #include <functional>
 #include <vector>
 #include <mutex>
+#include <string>
 
-// Event scheduler SVRust: active → NBA → postponed, per delta cycle.
+// Event scheduler SVRust: event-driven dengan time tracking.
 namespace svrust {
 
 struct Event {
-    uint64_t waktu;
-    int delta;
+    uint64_t waktu;   // Waktu simulasi dalam nanodetik
+    int delta;        // Delta cycle
     std::function<void()> handler;
+
+    bool operator>(const Event& o) const {
+        if (waktu != o.waktu) return waktu > o.waktu;
+        return delta > o.delta;
+    }
 };
 
 class Scheduler {
@@ -510,37 +525,66 @@ public:
     }
 
     void jadwalkan(uint64_t waktu, int delta, std::function<void()> handler) {
-        (void)waktu; (void)delta; (void)handler;
+        std::lock_guard<std::mutex> lock(mutex_);
+        event_queue_.push({waktu, delta, handler});
     }
 
     bool has_pending_events() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (finished_) return false;
         if (!started_) {
             started_ = true;
-            return true; // Run initial block on first call
+            return true;
         }
-        return finished_ ? false : has_delta_;
+        return !event_queue_.empty();
     }
 
     void advance_delta() {
-        has_delta_ = false;
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!event_queue_.empty()) {
+            auto next = event_queue_.top();
+            event_queue_.pop();
+            waktu_sekarang_ = next.waktu;
+            next.handler();
+        }
     }
 
     void run() {}
-    void finish() { finished_ = true; }
 
-    uint64_t waktu_sekarang() const { return 0; }
-
-    void delay(uint64_t amount, const char* unit) {
-        (void)amount; (void)unit;
+    void finish() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        finished_ = true;
     }
 
-    bool is_finished() const { return finished_; }
+    uint64_t waktu_sekarang() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return waktu_sekarang_;
+    }
+
+    void delay(uint64_t amount, const char* unit) {
+        uint64_t ns = amount;
+        if (std::string(unit) == "ms") ns = amount * 1000000ULL;
+        else if (std::string(unit) == "us") ns = amount * 1000ULL;
+        else if (std::string(unit) == "ns") ns = amount;
+        else if (std::string(unit) == "ps") ns = amount / 1000ULL;
+        else if (std::string(unit) == "fs") ns = amount / 1000000ULL;
+        else if (std::string(unit) == "s") ns = amount * 1000000000ULL;
+        
+        waktu_sekarang_ += ns;
+    }
+
+    bool is_finished() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return finished_;
+    }
 
 private:
-    Scheduler() : started_(false), finished_(false), has_delta_(true) {}
+    Scheduler() : started_(false), finished_(false), waktu_sekarang_(0) {}
     bool started_;
     bool finished_;
-    bool has_delta_;
+    uint64_t waktu_sekarang_;
+    std::priority_queue<Event, std::vector<Event>, std::greater<Event>> event_queue_;
+    mutable std::mutex mutex_;
 };
 
 } // namespace svrust
