@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+  # Frontend & pipeline (existing, retained)
   "crates/sv-lexer",
   "crates/sv-diag",
   "crates/sv-preprocessor",
@@ -9,10 +10,26 @@ members = [
   "crates/sv-ir",
   "crates/sv-elaborator",
   "crates/sv-opt",
-  "crates/sv-runtime",
-  "crates/sv-codegen-rust",
-  "crates/sv-trace",
   "crates/sv-cache",
+  "crates/sv-runtime",
+  "crates/sv-trace",
+  "crates/sv-codegen-rust",
+  # New architecture crates
+  "crates/config",
+  "crates/frontend",
+  "crates/codegen/cpp",
+  "crates/codegen/header",
+  "crates/codegen/source_map",
+  "crates/backend/dispatcher",
+  "crates/backend/llvm",
+  "crates/backend/clang",
+  "crates/backend/gcc",
+  "crates/cache/codegen",
+  "crates/cache/compiler",
+  "crates/cache/semantic",
+  "crates/cache/hashing",
+  "crates/runtime",
+  # CLI
   "crates/svrust",
   "tests",
 ]

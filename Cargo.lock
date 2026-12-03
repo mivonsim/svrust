@@ -206,6 +206,49 @@ dependencies = [
 ]
 
 [[package]]
+name = "sv-backend-clang"
+version = "0.1.0"
+dependencies = [
+ "sv-backend-dispatcher",
+ "sv-cache-compiler",
+ "sv-cache-hashing",
+ "sv-config",
+ "sv-diag",
+]
+
+[[package]]
+name = "sv-backend-dispatcher"
+version = "0.1.0"
+dependencies = [
+ "sv-cache-compiler",
+ "sv-cache-hashing",
+ "sv-config",
+ "sv-diag",
+]
+
+[[package]]
+name = "sv-backend-gcc"
+version = "0.1.0"
+dependencies = [
+ "sv-backend-dispatcher",
+ "sv-cache-compiler",
+ "sv-cache-hashing",
+ "sv-config",
+ "sv-diag",
+]
+
+[[package]]
+name = "sv-backend-llvm"
+version = "0.1.0"
+dependencies = [
+ "sv-backend-dispatcher",
+ "sv-cache-compiler",
+ "sv-cache-hashing",
+ "sv-config",
+ "sv-diag",
+]
+
+[[package]]
 name = "sv-cache"
 version = "0.1.0"
 dependencies = [
@@ -221,6 +264,59 @@ dependencies = [
 ]
 
 [[package]]
+name = "sv-cache-codegen"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sv-cache-hashing",
+ "sv-diag",
+]
+
+[[package]]
+name = "sv-cache-compiler"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sv-cache-hashing",
+ "sv-diag",
+]
+
+[[package]]
+name = "sv-cache-hashing"
+version = "0.1.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
+name = "sv-cache-semantic"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sv-cache-hashing",
+ "sv-diag",
+]
+
+[[package]]
+name = "sv-codegen-cpp"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sv-ir",
+]
+
+[[package]]
+name = "sv-codegen-header"
+version = "0.1.0"
+dependencies = [
+ "sv-ir",
+]
+
+[[package]]
 name = "sv-codegen-rust"
 version = "0.1.0"
 dependencies = [
@@ -231,6 +327,17 @@ dependencies = [
  "sv-opt",
  "sv-parser",
 ]
+
+[[package]]
+name = "sv-codegen-source-map"
+version = "0.1.0"
+dependencies = [
+ "sv-diag",
+]
+
+[[package]]
+name = "sv-config"
+version = "0.1.0"
 
 [[package]]
 name = "sv-diag"
@@ -250,6 +357,15 @@ dependencies = [
  "sv-parser",
  "sv-preprocessor",
  "sv-runtime",
+]
+
+[[package]]
+name = "sv-frontend"
+version = "0.1.0"
+dependencies = [
+ "sv-diag",
+ "sv-lexer",
+ "sv-preprocessor",
 ]
 
 [[package]]
@@ -295,6 +411,10 @@ name = "sv-runtime"
 version = "0.1.0"
 
 [[package]]
+name = "sv-runtime-cpp"
+version = "0.1.0"
+
+[[package]]
 name = "sv-trace"
 version = "0.1.0"
 
@@ -303,22 +423,46 @@ name = "svrust"
 version = "0.1.0"
 dependencies = [
  "rayon",
+ "serde",
+ "serde_json",
  "sha2",
  "sv-ast",
+ "sv-backend-clang",
+ "sv-backend-dispatcher",
+ "sv-backend-gcc",
+ "sv-backend-llvm",
  "sv-cache",
+ "sv-cache-codegen",
+ "sv-cache-compiler",
+ "sv-cache-hashing",
+ "sv-cache-semantic",
+ "sv-codegen-cpp",
+ "sv-codegen-header",
  "sv-codegen-rust",
+ "sv-codegen-source-map",
+ "sv-config",
  "sv-diag",
  "sv-elaborator",
+ "sv-frontend",
  "sv-ir",
  "sv-lexer",
  "sv-opt",
  "sv-parser",
  "sv-preprocessor",
+ "sv-runtime",
+ "sv-runtime-cpp",
 ]
 
 [[package]]
 name = "svrust-tests"
 version = "0.1.0"
+dependencies = [
+ "sv-cache-codegen",
+ "sv-cache-hashing",
+ "sv-codegen-cpp",
+ "sv-codegen-header",
+ "sv-ir",
+]
 
 [[package]]
 name = "syn"

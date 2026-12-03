@@ -44,7 +44,9 @@ fn expand_dir(
     if !visited.insert(canonical.clone()) {
         return Ok(());
     }
-    for entry in fs::read_dir(dir).map_err(|e| format!("gagal baca direktori {}: {}", dir.display(), e))? {
+    for entry in
+        fs::read_dir(dir).map_err(|e| format!("gagal baca direktori {}: {}", dir.display(), e))?
+    {
         let entry = entry.map_err(|e| format!("gagal baca entri direktori: {}", e))?;
         let path = entry.path();
         if path.is_dir() {
@@ -577,13 +579,12 @@ pub(crate) fn diagnostic_tanpa_lokasi(
     sources: Option<SourceMap>,
     span: Option<sv_diag::Span>,
 ) -> crate::CliError {
-    let mut diag = sv_diag::Diagnostic::new(
-        sv_diag::Severity::Error,
-        kode,
-        pesan,
-    );
+    let mut diag = sv_diag::Diagnostic::new(sv_diag::Severity::Error, kode, pesan);
     if let Some(span) = span {
-        diag.primary = Some(sv_diag::Label { span, message: String::new() });
+        diag.primary = Some(sv_diag::Label {
+            span,
+            message: String::new(),
+        });
     }
     crate::CliError::reported(vec![diag], sources.unwrap_or_default())
 }

@@ -77,9 +77,7 @@ pub fn lower_expression_dengan_konteks(
         // referensi sinyal 1-bit default agar elaborasi tidak gagal total.
         AstExpr::HierarchicalRef { .. }
         | AstExpr::MemberAccess { .. }
-        | AstExpr::StringConst { .. } => {
-            Ok(Expr::signal_ref(0, DataType::logic(1)))
-        }
+        | AstExpr::StringConst { .. } => Ok(Expr::signal_ref(0, DataType::logic(1))),
         // Literal desimal polos: LRM §5.7.1 menetapkan lebar 32 bit, dan
         // Tabel 5-22 menetapkan tipe `integer` yang **signed**. Signedness ini
         // bukan detail: `operand_signed` pada cast diambil dari sini, jadi

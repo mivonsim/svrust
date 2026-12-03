@@ -1,4 +1,5 @@
 // Tanggung jawab: pub API crate cargo-sv.
+pub mod build_report;
 pub mod cli;
 mod cli_error;
 pub mod commands;

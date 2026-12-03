@@ -48,3 +48,6 @@ libdpi.so
 call_dpi
 debug_driver*.py
 obj_dir/
+
+# SVRust C++ codegen output
+container_gen/

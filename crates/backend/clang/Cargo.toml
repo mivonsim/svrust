@@ -1,0 +1,12 @@
+[package]
+name = "sv-backend-clang"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sv-backend-dispatcher = { path = "../dispatcher" }
+sv-config = { path = "../../config" }
+sv-cache-compiler = { path = "../../cache/compiler" }
+sv-cache-hashing = { path = "../../cache/hashing" }
+sv-diag = { path = "../../sv-diag" }

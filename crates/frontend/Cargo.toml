@@ -1,0 +1,10 @@
+[package]
+name = "sv-frontend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sv-preprocessor = { path = "../sv-preprocessor" }
+sv-lexer = { path = "../sv-lexer" }
+sv-diag = { path = "../sv-diag" }

@@ -23,6 +23,9 @@ pub struct Options {
     pub release: bool,
     pub steps: usize,
     pub vcd: Option<PathBuf>,
+    pub backend: Option<String>,
+    pub target: Option<String>,
+    pub opt_level: Option<u32>,
     /// Plusarg `+nama=nilai` dari baris perintah, dipakai `$value$plusargs` (LRM §20.9).
     pub plusargs: Vec<(String, String)>,
 }
@@ -37,6 +40,9 @@ impl Default for Options {
             release: false,
             steps: 64,
             vcd: None,
+            backend: None,
+            target: None,
+            opt_level: None,
             plusargs: Vec::new(),
         }
     }
@@ -114,6 +120,31 @@ pub fn parse_args(args: Vec<String>) -> Result<Options, String> {
                 }
                 opts.incdir.push(PathBuf::from(&args[i]));
             }
+            "--backend" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--backend memerlukan nilai (llvm/clang/gcc/auto)".to_string());
+                }
+                opts.backend = Some(args[i].clone());
+            }
+            "--target" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--target memerlukan nama arsitektur".to_string());
+                }
+                opts.target = Some(args[i].clone());
+            }
+            "--opt-level" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--opt-level memerlukan angka".to_string());
+                }
+                opts.opt_level = Some(
+                    args[i]
+                        .parse()
+                        .map_err(|_| "--opt-level bukan angka".to_string())?,
+                );
+            }
             other if other.starts_with('+') => {
                 // Plusarg `+nama=nilai` untuk `$value$plusargs` (LRM §20.9).
                 if let Some((nama, nilai)) = other.strip_prefix('+').and_then(|s| s.split_once('='))
@@ -166,6 +197,9 @@ Options:
   --rtl, -r <FILE>     File RTL SystemVerilog (bisa berulang)
   --incdir, -I <DIR>   Direktori pencarian file include (bisa berulang)
   --top, -t <NAME>     Batasi modul top (default: semua modul root)
+  --backend <NAME>     Backend compiler: llvm, clang, gcc, auto (default: auto)
+  --target <ARCH>      Target architecture (default: native)
+  --opt-level <N>      Optimisasi compiler 0-3 (default: 2)
   --release            Build mode release
   --steps <N>          Maksimum langkah simulasi (default: 64)
   --vcd <FILE>         Output VCD waveform

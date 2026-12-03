@@ -330,7 +330,10 @@ fn parse_struct_union(
     let mut idx = 1; // skip `struct`/`union`
 
     // Lewati `packed` bila ada: `struct packed { ... }` (LRM §6.7).
-    if tokens.get(idx).is_some_and(|t| matches!(&t.token, Token::Ident(n) if n == "packed")) {
+    if tokens
+        .get(idx)
+        .is_some_and(|t| matches!(&t.token, Token::Ident(n) if n == "packed"))
+    {
         idx += 1;
     }
 

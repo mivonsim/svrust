@@ -20,5 +20,22 @@ sv-ir = { path = "../sv-ir" }
 sv-codegen-rust = { path = "../sv-codegen-rust" }
 sv-opt = { path = "../sv-opt" }
 sv-cache = { path = "../sv-cache" }
+sv-config = { path = "../config" }
+sv-frontend = { path = "../frontend" }
+sv-backend-dispatcher = { path = "../backend/dispatcher" }
+sv-backend-llvm = { path = "../backend/llvm" }
+sv-backend-clang = { path = "../backend/clang" }
+sv-backend-gcc = { path = "../backend/gcc" }
+sv-codegen-cpp = { path = "../codegen/cpp" }
+sv-codegen-header = { path = "../codegen/header" }
+sv-codegen-source-map = { path = "../codegen/source_map" }
+sv-cache-codegen = { path = "../cache/codegen" }
+sv-cache-compiler = { path = "../cache/compiler" }
+sv-cache-semantic = { path = "../cache/semantic" }
+sv-cache-hashing = { path = "../cache/hashing" }
+sv-runtime-cpp = { path = "../runtime" }
+sv-runtime = { path = "../sv-runtime" }
 rayon = "1.8"
 sha2 = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

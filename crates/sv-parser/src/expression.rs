@@ -295,13 +295,13 @@ fn parse_postfix(tokens: &[SpannedToken]) -> Result<(Expr, usize), String> {
                     parts: vec![name, part],
                     span,
                 },
-                Expr::Select { span, .. } | Expr::SelectDynamic { span, .. } | Expr::IndexDynamic { span, .. } => {
-                    Expr::MemberAccess {
-                        base: Box::new(base),
-                        member: part,
-                        span,
-                    }
-                }
+                Expr::Select { span, .. }
+                | Expr::SelectDynamic { span, .. }
+                | Expr::IndexDynamic { span, .. } => Expr::MemberAccess {
+                    base: Box::new(base),
+                    member: part,
+                    span,
+                },
                 _ => break,
             };
             // Method call: `obj.method(args)` is equivalent to `method(obj, args)`.
@@ -1130,7 +1130,13 @@ fn parse_primary(tokens: &[SpannedToken]) -> Result<(Expr, usize), String> {
         // total saat parsing.
         Token::Directive(nama) => {
             let span = tokens[0].span;
-            Ok((Expr::Ident { name: nama.clone(), span }, 1))
+            Ok((
+                Expr::Ident {
+                    name: nama.clone(),
+                    span,
+                },
+                1,
+            ))
         }
         _ => Err(crate::pesan::tandai(
             tokens,

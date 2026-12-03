@@ -241,6 +241,10 @@ pub fn evaluasi(expr: &Expr, signals: &mut Vec<u64>) -> u64 {
                 Ge => u64::from(a >= b),
                 LogAnd => u64::from(a != 0 && b != 0),
                 LogOr => u64::from(a != 0 || b != 0),
+                // `===` (4-state case equality) sama dengan `==` untuk 2-state.
+                NotEqEq => u64::from(a == b),
+                // `->` implikasi logis: !a || b.
+                Implies => u64::from(a == 0 || b != 0),
             }
         }
         Expr::Un { op, operand, .. } => {
