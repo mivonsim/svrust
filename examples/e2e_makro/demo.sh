@@ -20,7 +20,7 @@ echo "check OK"
 
 echo "=== 2. codegen: makro terekspansi penuh di generated Rust ==="
 $SV codegen --rtl examples/e2e_makro/rtl/makrotop.sv
-BT=$(grep -cE '`(WIDTH|ADD|CLAMP|DOUBLE|HOAX|ifdef|define|include|timescale)' target/sv/generated/makrotop.rs || true)
+BT=$(grep -cE '`(WIDTH|ADD|CLAMP|DOUBLE|HOAX|ifdef|define|include|timescale)' container_gen/generated/makrotop.rs || true)
 echo "  sisa backtick makro di generated: $BT (harus 0)"
 if [ "$BT" -ne 0 ]; then
   echo "GAGAL: masih ada makro yang belum terekspansi"

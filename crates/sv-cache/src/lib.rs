@@ -1,5 +1,5 @@
 // Tanggung jawab: content-addressed cache untuk parsing, elaboration, dan codegen.
-// Cache disimpan ke disk di `target/sv/cache/` sehingga tetap hit antar panggilan
+// Cache disimpan ke disk di `container_gen/cache/` sehingga tetap hit antar panggilan
 // CLI, asalkan konten sumber tidak berubah. Setiap entri diidentifikasi oleh
 // hash SHA256 dari konten sumber + hash dependensi.
 use serde::{Deserialize, Serialize};
@@ -62,7 +62,7 @@ pub struct CachedCodegen {
 }
 
 /// Cache content-addressed: kunci hash → hasil parsing / elaboration / codegen.
-/// Disimpan ke disk di `target/sv/cache/<jenis>/<kunci>.json`.
+/// Disimpan ke disk di `container_gen/cache/<jenis>/<kunci>.json`.
 #[derive(Debug, Default)]
 pub struct SvCache {
     /// Direktori root cache (diisi pada `muat()` atau `baru_dengan_root()`).

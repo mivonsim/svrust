@@ -104,11 +104,28 @@ impl BackendDispatcher {
         let mut all_sources: Vec<PathBuf> = vec![source_cpp.to_path_buf()];
         all_sources.extend_from_slice(extra_sources);
 
-        let combined_hash: String = all_sources
+        let mut source_hashes: Vec<String> = all_sources
             .iter()
             .map(|p| hash_content(&std::fs::read(p).unwrap_or_default()))
-            .collect::<Vec<_>>()
-            .join("|");
+            .collect();
+
+        // Hash semua header runtime agar cache invalidasi saat header berubah.
+        let include_dir = source_cpp
+            .parent()
+            .unwrap_or(output_dir)
+            .parent()
+            .unwrap_or(output_dir)
+            .join("include");
+        if include_dir.is_dir() {
+            let mut header_files: Vec<PathBuf> = Vec::new();
+            collect_header_files(&include_dir, &mut header_files);
+            header_files.sort();
+            for hf in &header_files {
+                source_hashes.push(hash_content(&std::fs::read(hf).unwrap_or_default()));
+            }
+        }
+
+        let combined_hash = source_hashes.join("|");
 
         let components = sv_cache_hashing::CompilerCacheKeyComponents {
             object_hash: combined_hash,
@@ -208,5 +225,19 @@ fn deteksi_versi(compiler: &str) -> String {
                 .to_string()
         }
         Err(_) => "tidak diketahui".to_string(),
+    }
+}
+
+/// Kumpulkan semua berkas .hpp secara rekursif dari direktori.
+fn collect_header_files(dir: &Path, result: &mut Vec<PathBuf>) {
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                collect_header_files(&path, result);
+            } else if path.extension().and_then(|e| e.to_str()) == Some("hpp") {
+                result.push(path);
+            }
+        }
     }
 }

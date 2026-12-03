@@ -12,10 +12,10 @@ echo "=== 1. build tanpa --top (dua root -> dua crate paralel) ==="
 $SV build --rtl $RTL_DIR/root_a.sv --rtl $RTL_DIR/root_b.sv --steps 6 2>/dev/null
 echo "build OK"
 
-# Harus ada satu crate per root di target/sv/parallel/units/.
-[ -d target/sv/parallel/units/sv_design_root_a ] || { echo "GAGAL: crate sv_design_root_a tidak ada"; exit 1; }
-[ -d target/sv/parallel/units/sv_design_root_b ] || { echo "GAGAL: crate sv_design_root_b tidak ada"; exit 1; }
-[ -f target/sv/parallel/Cargo.toml ] || { echo "GAGAL: parallel/Cargo.toml workspace tidak ada"; exit 1; }
+# Harus ada satu crate per root di container_gen/parallel/units/.
+[ -d container_gen/parallel/units/sv_design_root_a ] || { echo "GAGAL: crate sv_design_root_a tidak ada"; exit 1; }
+[ -d container_gen/parallel/units/sv_design_root_b ] || { echo "GAGAL: crate sv_design_root_b tidak ada"; exit 1; }
+[ -f container_gen/parallel/Cargo.toml ] || { echo "GAGAL: parallel/Cargo.toml workspace tidak ada"; exit 1; }
 echo "  dua crate unit + workspace Cargo.toml tersedia"
 
 echo "=== 2. run tanpa --top (setiap root sebagai binary terpisah) ==="

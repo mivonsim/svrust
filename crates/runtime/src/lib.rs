@@ -53,7 +53,7 @@ pub fn tulis_generated_main(
 int main(int argc, char** argv) {{
     svrust::generated::{module} top;
     top.initialize();
-    while (svrust::Scheduler::instance().has_pending_events()) {{
+    while (svrust::Scheduler::instance().has_pending_events() && !svrust::Scheduler::instance().is_finished()) {{
         top.evaluate();
         top.commit();
         svrust::Scheduler::instance().advance_delta();
@@ -230,6 +230,31 @@ struct Bits {
         }
         return r;
     }
+    // Comparison operators
+    bool operator==(const Bits<Width>& o) const {
+        for (std::size_t i = 0; i < Width; i++) {
+            bool a_known = is_known(i), b_known = o.is_known(i);
+            if (a_known && b_known) {
+                if (get_bit(i) != o.get_bit(i)) return false;
+            } else if (a_known != b_known || is_x(i) || is_z(i) || o.is_x(i) || o.is_z(i)) {
+                return false; // 4-state mismatch
+            }
+        }
+        return true;
+    }
+    bool operator!=(const Bits<Width>& o) const { return !(*this == o); }
+    bool operator<=(const Bits<Width>& o) const {
+        // Simplified unsigned comparison for known values
+        for (std::size_t i = Width; i-- > 0; ) {
+            if (get_bit(i) != o.get_bit(i)) {
+                return get_bit(i) < o.get_bit(i);
+            }
+        }
+        return true; // equal
+    }
+    bool operator>=(const Bits<Width>& o) const { return o <= *this; }
+    bool operator<(const Bits<Width>& o) const { return !(*this >= o); }
+    bool operator>(const Bits<Width>& o) const { return !(*this <= o); }
     // Bool conversion for if conditions
     explicit operator bool() const {
         for (std::size_t i = 0; i < Width; i++) {
@@ -270,6 +295,32 @@ struct Bits {
         }
         return r;
     }
+    // Konversi ke uint64_t (untuk perbandingan dengan integer)
+    uint64_t to_uint64() const {
+        uint64_t result = 0;
+        for (std::size_t i = 0; i < Width && i < 64; i++) {
+            if (get_bit(i)) result |= (1ULL << i);
+        }
+        return result;
+    }
+    // Perbandingan dengan unsigned long long
+    bool operator<=(unsigned long long v) const { return to_uint64() <= v; }
+    bool operator>=(unsigned long long v) const { return to_uint64() >= v; }
+    bool operator<(unsigned long long v) const { return to_uint64() < v; }
+    bool operator>(unsigned long long v) const { return to_uint64() > v; }
+    bool operator==(unsigned long long v) const { return to_uint64() == v; }
+    bool operator!=(unsigned long long v) const { return to_uint64() != v; }
+    // Constructor from uint64_t: inisialisasi semua bit dari nilai integer
+    explicit Bits<Width>(uint64_t v) {
+        for (std::size_t i = 0; i < (Width + 63) / 64; i++) {
+            data[i] = 0;
+            umask[i] = 0;
+            zmask[i] = 0;
+        }
+        for (std::size_t i = 0; i < Width && i < 64; i++) {
+            set_bit(i, (v >> i) & 1, true);
+        }
+    }
     // Constructor from initializer list for 4-state constants: {data, umask, zmask}
     Bits<Width>(std::initializer_list<uint64_t> init) {
         std::size_t idx = 0;
@@ -285,19 +336,21 @@ struct Bits {
         }
     }
 
-    // to_hex_string: representasi heksadesimal dari bit-vector
+    // to_hex_string: representasi heksadesimal dari bit-vector (MSB-first)
     std::string to_hex_string() const {
         std::string result;
         for (std::size_t i = Width; i-- > 0; ) {
             result += get_bit(i) ? '1' : '0';
         }
-        // Konversi binary ke hex (simplified: 4 bits per hex digit)
+        // Konversi binary ke hex (4 bits per hex digit, MSB nibble first)
         static const char* hex = "0123456789abcdef";
         std::string hex_result;
-        for (std::size_t i = 0; i < Width; i += 4) {
+        std::size_t nibble_count = (Width + 3) / 4;
+        for (std::size_t n = nibble_count; n-- > 0; ) {
             int nibble = 0;
-            for (int j = 0; j < 4 && (i + j) < Width; j++) {
-                if (get_bit(i + j)) nibble |= (1 << (3 - j));
+            std::size_t lsb = n * 4;
+            for (int j = 0; j < 4 && (lsb + j) < Width; j++) {
+                if (get_bit(lsb + j)) nibble |= (1 << j);
             }
             hex_result += hex[nibble];
         }
@@ -306,7 +359,7 @@ struct Bits {
         for (std::size_t i = 0; i < Width; i++) {
             if (is_known(i)) { all_x = false; break; }
         }
-        if (all_x) return std::string((Width + 3) / 4, 'x');
+        if (all_x) return std::string(nibble_count, 'x');
         return hex_result;
     }
 
@@ -328,10 +381,22 @@ enum FourState { F0, F1, FX, FZ };
 using Bit = Bits<1>;
 
 template <std::size_t Width>
-struct SignedLogic : Bits<Width> {};
+struct SignedLogic : Bits<Width> {
+    using Bits<Width>::Bits;
+    using Bits<Width>::operator=;
+    SignedLogic<Width>& operator=(const Bits<Width>& o) {
+        for (std::size_t i = 0; i < (Width + 63) / 64; i++) {
+            this->data[i] = o.data[i];
+            this->umask[i] = o.umask[i];
+            this->zmask[i] = o.zmask[i];
+        }
+        return *this;
+    }
+};
 
 template <std::size_t Width>
 struct Logic : Bits<Width> {
+    using Bits<Width>::Bits;
     using Bits<Width>::operator=;
     Logic<Width>& operator=(const Bits<Width>& o) {
         for (std::size_t i = 0; i < (Width + 63) / 64; i++) {
@@ -469,6 +534,8 @@ public:
         (void)amount; (void)unit;
     }
 
+    bool is_finished() const { return finished_; }
+
 private:
     Scheduler() : started_(false), finished_(false), has_delta_(true) {}
     bool started_;
@@ -490,6 +557,52 @@ const SYSTEM_TASKS_HPP: &str = r#"#pragma once
 
 // System tasks SystemVerilog ($display, $monitor, $dumpfile, $dumpvars, dll).
 namespace svrust::system_tasks {
+
+// Format-specific print untuk Logic<Width> dan Bit - mengembalikan std::string
+template <std::size_t Width>
+std::string format_bin(const Logic<Width>& val) {
+    return val.to_bin_string();
+}
+
+template <std::size_t Width>
+std::string format_hex(const Logic<Width>& val) {
+    return val.to_hex_string();
+}
+
+template <std::size_t Width>
+std::string format_dec(const Logic<Width>& val) {
+    return std::to_string(val.to_uint64());
+}
+
+template <std::size_t Width>
+std::string format_dec(const SignedLogic<Width>& val) {
+    // Sign-extend ke int64_t untuk nilai bertanda
+    int64_t result = 0;
+    for (std::size_t i = 0; i < Width && i < 63; i++) {
+        if (val.get_bit(i)) result |= (1LL << i);
+    }
+    if (Width > 0 && Width < 64 && val.get_bit(Width - 1)) {
+        result |= -(1LL << (Width - 1));
+    }
+    return std::to_string(result);
+}
+
+template <std::size_t Width>
+std::string format_dec(const Bits<Width>& val) {
+    return std::to_string(val.to_uint64());
+}
+
+inline std::string format_bin(const Bit& val) {
+    return val.to_bin_string();
+}
+
+inline std::string format_hex(const Bit& val) {
+    return val.to_hex_string();
+}
+
+inline std::string format_dec(const Bit& val) {
+    return std::to_string(val.to_uint64() ? 1 : 0);
+}
 
 // Helper: cetak satu argumen ke ostream (menggunakan operator<< jika tersedia)
 template <typename T>
@@ -522,11 +635,21 @@ inline void dumpfile(const char* path) {
 inline void dumpvars() {}
 
 inline void finish() {
-    std::exit(0);
+    // finish() hanya menyetel flag, tidak memanggil std::exit langsung
+    // agar pernyataan setelah finish() dalam evaluate() tetap dieksekusi.
 }
 
 inline void stop() {
     std::exit(0);
+}
+
+inline void assert_task(int cond) {
+    if (!cond) {
+        std::cerr << "assertion failed" << std::endl;
+        std::exit(1);
+    } else {
+        std::cerr << "assertion passed" << std::endl;
+    }
 }
 
 } // namespace svrust::system_tasks

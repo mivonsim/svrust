@@ -1,7 +1,7 @@
 // Tanggung jawab: generate source C++ (.cpp) dari HDL IR per modul dengan
 // representasi bit-vector 4-state, lebar arbitrer, signedness, dan semantik
 // event scheduling SystemVerilog.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
@@ -81,7 +81,23 @@ impl CppSourceGenerator {
             kode.push_str(&format!("    {} = {};\n", port.name, default));
         }
         for var in &design.variables {
-            let default = cpp_default_value(var.data_type);
+            let default = if var.initial.is_some() {
+                // Jika ada initial value, pakai default dulu (akan ditimpa di initialize())
+                cpp_default_value(var.data_type)
+            } else if var.data_type.kind == sv_ir::datatype::ValueKind::Supply0 {
+                format!("Logic<{}>(0ULL)", var.data_type.width)
+            } else if var.data_type.kind == sv_ir::datatype::ValueKind::Supply1 {
+                format!("Logic<{}>(1ULL)", var.data_type.width)
+            } else if var.kind == sv_ir::variable::VarKind::Net {
+                // Net tanpa driver diinisialisasi Z (LRM §4.3.1)
+                if var.data_type.width == 1 {
+                    "Bit({0, 0, 1})".to_string()
+                } else {
+                    format!("Logic<{}>({{0, 0, 1}})", var.data_type.width)
+                }
+            } else {
+                cpp_default_value(var.data_type)
+            };
             kode.push_str(&format!("    {} = {};\n", var.name, default));
         }
         kode.push_str("}\n\n");
@@ -107,8 +123,24 @@ impl CppSourceGenerator {
         // evaluate() - combinational logic
         kode.push_str(&format!("void {}::evaluate() {{\n", nama_modul));
         kode.push_str("    nba_updates_.clear();\n");
+
+        // Simpan nilai sebelumnya untuk deteksi perubahan sensitivitas (always @(sig)).
+        let sens_signals: Vec<(u32, String)> = design.processes.iter()
+            .filter(|p| p.kind == sv_ir::process::ProcessKind::Sequential)
+            .flat_map(|p| p.sensitivity.iter().map(|s| (s.signal, signal_names.get(&s.signal).unwrap_or(&"unknown".to_string()).clone())))
+            .collect();
+        let sens_names: Vec<String> = sens_signals.iter()
+            .map(|(sig, _)| signal_names.get(sig).unwrap_or(&"unknown".to_string()).clone())
+            .collect();
+        for name in &sens_names {
+            kode.push_str(&format!("    prev_values_[\"{}\"] = {};\n", name, name));
+        }
+
+        // Proses semua statement dalam urutan yang muncul di IR.
         for process in &design.processes {
-            generate_process_body(&mut kode, process, &signal_names, 1)?;
+            for stmt in &process.body {
+                generate_statement(&mut kode, stmt, &signal_names, 1)?;
+            }
         }
         kode.push_str("}\n\n");
 
@@ -174,8 +206,8 @@ pub fn cpp_type_from_datatype(dt: DataType) -> String {
 fn cpp_default_value(dt: DataType) -> String {
     match dt.kind {
         ValueKind::Real => "0.0".to_string(),
-        ValueKind::Supply0 => "Logic<1>()".to_string(),
-        ValueKind::Supply1 => "Logic<1>()".to_string(),
+        ValueKind::Supply0 => format!("Logic<{}>(0ULL)", dt.width),
+        ValueKind::Supply1 => format!("Logic<{}>(1ULL)", dt.width),
         ValueKind::Bit | ValueKind::Logic => {
             if dt.width == 1 {
                 "Bit()".to_string()
@@ -357,19 +389,26 @@ fn generate_process_body(
         }
         ProcessKind::Sequential => {
             kode.push_str(&format!("{}// Sequential: {}\n", pad, process.name));
-            for sens in &process.sensitivity {
-                let edge = match sens.edge {
-                    sv_ir::process::EdgeSensitivity::Posedge => "posedge",
-                    sv_ir::process::EdgeSensitivity::Negedge => "negedge",
-                    sv_ir::process::EdgeSensitivity::AnyChange => "any",
-                };
-                kode.push_str(&format!(
-                    "{}// sensitivity: {} sig_{}\n",
-                    pad, edge, sens.signal
-                ));
-            }
-            for stmt in &process.body {
-                generate_statement(kode, stmt, signal_names, indent)?;
+            // Deteksi perubahan sensitivitas: hanya jalankan body jika sinyal berubah.
+            let sens_checks: Vec<String> = process.sensitivity.iter().map(|sens| {
+                let sig_name = signal_names.get(&sens.signal).unwrap_or(&"unknown".to_string()).clone();
+                format!("{} != prev_values_[\"{}\"]", sig_name, sig_name)
+            }).collect();
+            if !sens_checks.is_empty() {
+                kode.push_str(&format!("{}if ({}) {{\n", pad, sens_checks.join(" || ")));
+                // Simpan nilai terbaru ke prev_values_ setelah pemeriksaan
+                for sens in &process.sensitivity {
+                    let sig_name = signal_names.get(&sens.signal).unwrap_or(&"unknown".to_string()).clone();
+                    kode.push_str(&format!("{}    prev_values_[\"{}\"] = {};\n", pad, sig_name, sig_name));
+                }
+                for stmt in &process.body {
+                    generate_statement(kode, stmt, signal_names, indent + 1)?;
+                }
+                kode.push_str(&format!("{}}}\n", pad));
+            } else {
+                for stmt in &process.body {
+                    generate_statement(kode, stmt, signal_names, indent)?;
+                }
             }
         }
         ProcessKind::Initial => {
@@ -520,16 +559,17 @@ fn generate_statement(
             time_scale: _,
             span: _,
         } => {
-            // Pisahkan bagian format string dan nilai, lalu interleave:
-            // part0, val0, part1, val1, ..., partN-1, valN-1, partN
-            let mut format_parts: Vec<String> = Vec::new();
+            // Kumpulkan bagian teks dan format specifier dari semua Format args,
+            // serta nilai dari semua Value args.
+            // Setiap %X specifier berkaitan dengan Value argument berikutnya.
+            let mut text_parts: Vec<(String, Option<char>)> = Vec::new();
             let mut values: Vec<String> = Vec::new();
             for arg in args {
                 match arg {
                     sv_ir::expr::SystemArg::Format(s) => {
-                        for part in split_format(s) {
+                        for (part, spec) in split_format(s) {
                             if !part.is_empty() {
-                                format_parts.push(format!("\"{}\"", part));
+                                text_parts.push((part.to_string(), spec));
                             }
                         }
                     }
@@ -538,16 +578,62 @@ fn generate_statement(
                     }
                 }
             }
+            // Interleave: text0, val0 (format dari text_parts[1].spec), text1, val1 (format dari text_parts[3].spec), ...
             let mut args_cpp: Vec<String> = Vec::new();
             let nvals = values.len();
+            let mut text_idx = 0;
             for i in 0..nvals {
-                if i < format_parts.len() {
-                    args_cpp.push(format_parts[i].clone());
+                // Cetak bagian teks sebelum nilai i (text_parts[text_idx]), hapus specifier jika ada
+                if text_idx < text_parts.len() {
+                    let (text, spec) = &text_parts[text_idx];
+                    let clean_text = if let Some(s) = spec {
+                        let pct = text.find('%').unwrap_or(text.len());
+                        if pct > 0 {
+                            format!("\"{}\"", &text[..pct])
+                        } else {
+                            String::new()
+                        }
+                    } else {
+                        format!("\"{}\"", text)
+                    };
+                    if !clean_text.is_empty() && clean_text != "\"\"" {
+                        args_cpp.push(clean_text);
+                    }
+                    text_idx += 1;
                 }
-                args_cpp.push(values[i].clone());
+                // Cetak nilai i dengan format dari specifier di text_parts[text_idx]
+                let val_cpp = &values[i];
+                let fmt_spec = if text_idx < text_parts.len() {
+                    text_parts[text_idx].1
+                } else {
+                    None
+                };
+                let formatted_val = match fmt_spec {
+                    Some('b') => format!("svrust::system_tasks::format_bin({})", val_cpp),
+                    Some('d') => format!("svrust::system_tasks::format_dec({})", val_cpp),
+                    Some('h') => format!("svrust::system_tasks::format_hex({})", val_cpp),
+                    _ => val_cpp.clone(),
+                };
+                args_cpp.push(formatted_val);
+                text_idx += 1;
             }
-            if nvals < format_parts.len() {
-                args_cpp.push(format_parts[nvals].clone());
+            // Sisa bagian teks setelah nilai terakhir
+            while text_idx < text_parts.len() {
+                let (text, spec) = &text_parts[text_idx];
+                let clean_text = if let Some(s) = spec {
+                    let pct = text.find('%').unwrap_or(text.len());
+                    if pct > 0 {
+                        format!("\"{}\"", &text[..pct])
+                    } else {
+                        String::new()
+                    }
+                } else {
+                    format!("\"{}\"", text)
+                };
+                if !clean_text.is_empty() && clean_text != "\"\"" {
+                    args_cpp.push(clean_text);
+                }
+                text_idx += 1;
             }
             let task = match kind {
                 sv_ir::expr::SystemTaskKind::Display => "display",
@@ -556,7 +642,7 @@ fn generate_statement(
                 sv_ir::expr::SystemTaskKind::Strobe => "strobe",
                 sv_ir::expr::SystemTaskKind::DumpFile => "dumpfile",
                 sv_ir::expr::SystemTaskKind::DumpVars => "dumpvars",
-                sv_ir::expr::SystemTaskKind::Assert => "assert",
+                sv_ir::expr::SystemTaskKind::Assert => "assert_task",
                 sv_ir::expr::SystemTaskKind::ValuePlusArgs => "value_plus_args",
                 sv_ir::expr::SystemTaskKind::ReadMemH => "readmemh",
                 sv_ir::expr::SystemTaskKind::ReadMemB => "readmemb",
@@ -632,7 +718,7 @@ fn generate_statement(
         }
         Statement::ProceduralAssign {
             target,
-            slice,
+            slice: _,
             part_dinamis: _,
             value,
             extra_slices: _,
@@ -643,20 +729,20 @@ fn generate_statement(
                 .map(|s| s.as_str())
                 .unwrap_or("unknown");
             let val = expr_to_cpp(value, signal_names);
-            let slice_str = slice
-                .map(|s| format!(".range({},{})", s.msb, s.lsb))
-                .unwrap_or_default();
             kode.push_str(&format!(
-                "{}// procedural assign {} {} = {};\n",
-                pad, tgt, slice_str, val
+                "{}// procedural assign override {}\n",
+                pad, tgt
             ));
+            kode.push_str(&format!("{} {} = {};\n", pad, tgt, val));
+            kode.push_str(&format!("{} override_active_[\"{}\"] = true;\n", pad, tgt));
         }
         Statement::Deassign { target, span: _ } => {
             let tgt = signal_names
                 .get(&target)
                 .map(|s| s.as_str())
                 .unwrap_or("unknown");
-            kode.push_str(&format!("{}// deassign {};\n", pad, tgt));
+            kode.push_str(&format!("{}// deassign {}\n", pad, tgt));
+            kode.push_str(&format!("{} override_active_[\"{}\"] = false;\n", pad, tgt));
         }
         Statement::DpiCall {
             name,
@@ -720,7 +806,10 @@ fn generate_assignment(
         .unwrap_or_default();
     match assignment.style {
         AssignStyle::Blocking => {
-            kode.push_str(&format!("{}{} {} = {};\n", pad, tgt, slice_str, val));
+            kode.push_str(&format!(
+                "{}if (!override_active_[\"{}\"]) {{ {} {} = {}; }}\n",
+                pad, tgt, tgt, slice_str, val
+            ));
         }
         AssignStyle::NonBlocking => {
             // NBA: schedule for commit phase
@@ -762,30 +851,40 @@ fn system_arg_to_cpp(
 }
 
 /// Bagi format string di setiap %X specifier (%h, %b, %d, %s)
-/// sehingga bagian-bagian teks dapat diinterleave dengan nilai argumen.
-fn split_format(s: &str) -> Vec<&str> {
+/// Bagi format string di setiap %X specifier (%h, %b, %d, %s, %t).
+/// Mengembalikan daftar pasangan (teks, format_specifier_atau_None).
+/// Format specifier menunjukkan bagaimana nilai berikutnya harus dicetak.
+fn split_format(s: &str) -> Vec<(&str, Option<char>)> {
     let mut parts = Vec::new();
     let mut start = 0;
     let bytes = s.as_bytes();
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'%' && i + 1 < bytes.len() {
-            match bytes[i + 1] {
-                b'h' | b'b' | b'd' | b's' => {
-                    if i > start {
-                        parts.push(&s[start..i]);
+        if bytes[i] == b'%' {
+            // Skip width digits (e.g., %0d, %0t)
+            let mut j = i + 1;
+            while j < bytes.len() && bytes[j].is_ascii_digit() {
+                j += 1;
+            }
+            if j < bytes.len() {
+                match bytes[j] {
+                    b'h' | b'b' | b'd' | b's' | b't' => {
+                        if i > start {
+                            parts.push((&s[start..i], None));
+                        }
+                        parts.push((&s[i..=j], Some(bytes[j] as char)));
+                        start = j + 1;
+                        i = start;
+                        continue;
                     }
-                    start = i + 2;
-                    i = start;
-                    continue;
+                    _ => {}
                 }
-                _ => {}
             }
         }
         i += 1;
     }
     if start < bytes.len() {
-        parts.push(&s[start..]);
+        parts.push((&s[start..], None));
     }
     parts
 }

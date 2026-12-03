@@ -10,7 +10,7 @@ module tb_dump(
   // LRM §23.2: $dumpfile sets the VCD file name, $dumpvars turns on recording.
   initial begin
     hitung = 8'd0;
-    $dumpfile("target/sv/demo/tb_dump.vcd");
+    $dumpfile("container_gen/demo/tb_dump.vcd");
     $dumpvars;
     #8 $finish;
   end

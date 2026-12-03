@@ -42,7 +42,7 @@ $SV inspect --rtl $RTL_DIR/adder.sv 2>/dev/null
 
 echo "=== 3. codegen (MAX_WIDTH harus 8) ==="
 $SV codegen --rtl $RTL_DIR/adder.sv 2>/dev/null
-grep "MAX_WIDTH: usize = 8" target/sv/generated/sv_design_adder.rs
+grep "MAX_WIDTH: usize = 8" container_gen/generated/sv_design_adder.rs
 
 echo "=== 4. run (input nol -> y=00, zero=1) ==="
 $SV run --rtl $RTL_DIR/adder.sv --steps 8 2>/dev/null

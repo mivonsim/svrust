@@ -189,7 +189,7 @@ Commands:
   inspect     Tampilkan statistik design
   codegen     Hanya generate kode Rust
   elaborate   Hanya elaborate ke IR
-  clean       Hapus target/sv/
+  clean       Hapus container_gen/
   help        Tampilkan bantuan ini
   version     Tampilkan versi
 

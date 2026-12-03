@@ -20,7 +20,7 @@ echo "check OK"
 
 echo "=== 2. codegen: edge test event gabungan muncil di generated ==="
 $SV codegen --rtl examples/e2e_async/rtl/tb_async.sv
-GEN=target/sv/generated/sv_design_tb_async.rs
+GEN=container_gen/generated/sv_design_tb_async.rs
 if grep -q "edge_prev\[" "$GEN" && grep -q "sample_edge" "$GEN"; then
   echo "  edge_prev + sample_edge ada di generated"
 else

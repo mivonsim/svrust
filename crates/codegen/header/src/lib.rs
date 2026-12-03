@@ -47,6 +47,7 @@ impl HppHeaderGenerator {
         kode.push_str("#include <cstdint>\n");
         kode.push_str("#include <cstddef>\n");
         kode.push_str("#include <vector>\n");
+        kode.push_str("#include <map>\n");
         kode.push_str("#include <functional>\n\n");
         kode.push_str("namespace svrust::generated {\n\n");
         kode.push_str(&format!("class {} {{\n", nama_modul));
@@ -92,6 +93,10 @@ impl HppHeaderGenerator {
         kode.push_str("private:\n");
         kode.push_str("    // State untuk NBA commit\n");
         kode.push_str("    std::vector<std::function<void()>> nba_updates_;\n");
+        kode.push_str("    // Override tracking untuk procedural assign / deassign (LRM §14)\n");
+        kode.push_str("    std::map<std::string, bool> override_active_;\n");
+        kode.push_str("    // Nilai sebelumnya untuk deteksi perubahan sensitivitas (always @(sig))\n");
+        kode.push_str("    std::map<std::string, bool> prev_values_;\n");
         kode.push_str("};\n\n");
         kode.push_str("} // namespace svrust::generated\n");
 

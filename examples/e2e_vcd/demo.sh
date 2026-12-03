@@ -2,7 +2,7 @@
 # Tanggung jawab: demo e2e capture VCD untuk desain kombinasional & sekuensial.
 set -e
 cd "$(dirname "$0")/../.."
-OUT=target/sv/demo
+OUT=container_gen/demo
 mkdir -p "$OUT"
 
 echo "=== 1. gate (always_comb statement tunggal) -> VCD ==="

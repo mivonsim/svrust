@@ -16,10 +16,10 @@ echo "check OK"
 
 echo "=== 2. codegen (verifikasi `extern "C"` dan wrapper DPI-C) ==="
 $SV codegen --rtl $RTL_DIR/tb_dpi.sv --top tb_dpi
-GEN=$(ls target/sv/generated/sv_design_tb_dpi.rs 2>/dev/null || ls target/sv/generated/tb_dpi.rs 2>/dev/null)
+GEN=$(ls container_gen/generated/sv_design_tb_dpi.rs 2>/dev/null || ls container_gen/generated/tb_dpi.rs 2>/dev/null)
 if [ -z "$GEN" ]; then
   echo "ERROR: file generated tidak ditemukan"
-  ls target/sv/generated/ 2>/dev/null || true
+  ls container_gen/generated/ 2>/dev/null || true
   exit 1
 fi
 if grep -q 'extern "C"' "$GEN"; then echo "  extern \"C\" deklarasi: DITEMUKAN"; else echo "ERROR: extern \"C\" tidak ditemukan"; exit 1; fi

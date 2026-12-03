@@ -1,4 +1,4 @@
-// Tanggung jawab: manage direktori keluaran target/sv dan proyek simulasi paralel per modul root.
+// Tanggung jawab: manage direktori keluaran container_gen dan proyek simulasi paralel per modul root.
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -61,7 +61,7 @@ impl Workspace {
     }
 
     /// Tulis proyek simulasi paralel: satu crate Cargo per modul root di
-    /// `target/sv/parallel/units/<nama>/`, masing-masing binary mandiri yang
+    /// `container_gen/parallel/units/<nama>/`, masing-masing binary mandiri yang
     /// dapat dikompilasi secara paralel dengan `cargo -j N`.
     ///
     /// Setiap unit crate berisi:
