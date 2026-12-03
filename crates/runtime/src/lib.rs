@@ -95,6 +95,8 @@ const TYPES_HPP: &str = r#"#pragma once
 #include <string>
 #include <algorithm>
 #include <functional>
+#include <ostream>
+#include <iostream>
 
 // Representasi bit-vector SystemVerilog dengan lebar arbitrer, signedness,
 // dan four-state logic (0, 1, X, Z).
@@ -113,7 +115,12 @@ struct Bits {
     uint64_t umask[(Width + 63) / 64]; // 1 = X
     uint64_t zmask[(Width + 63) / 64]; // 1 = Z
 
-    constexpr Bits() : data{}, umask{}, zmask{} {}
+    constexpr Bits() : data{}, umask{}, zmask{} {
+        // Semua bit awalnya X (tidak dikenal) seperti SystemVerilog
+        for (std::size_t i = 0; i < (Width + 63) / 64; i++) {
+            umask[i] = ~0ULL;
+        }
+    }
 
     void set_bit(std::size_t i, bool val, bool known) {
         std::size_t w = i / 64;
@@ -237,19 +244,86 @@ struct Bits {
         }
         return *this;
     }
-    // Constructor from initializer list for 4-state constants
+    // Int assignment (untuk literal 0 dalam codegen)
+    Bits<Width>& operator=(int v) {
+        for (std::size_t i = 0; i < Width; i++) {
+            set_bit(i, (v >> i) & 1, true);
+        }
+        return *this;
+    }
+    // 64-bit unsigned assignment (untuk konstanta besar seperti 165ULL)
+    Bits<Width>& operator=(unsigned long long v) {
+        for (std::size_t i = 0; i < Width; i++) {
+            set_bit(i, (v >> i) & 1, true);
+        }
+        return *this;
+    }
+    // Bitwise NOT
+    Bits<Width> operator~() const {
+        Bits<Width> r;
+        for (std::size_t i = 0; i < Width; i++) {
+            if (is_known(i)) {
+                r.set_bit(i, !get_bit(i), true);
+            } else {
+                r.set_bit(i, false, false); // X stays X
+            }
+        }
+        return r;
+    }
+    // Constructor from initializer list for 4-state constants: {data, umask, zmask}
     Bits<Width>(std::initializer_list<uint64_t> init) {
         std::size_t idx = 0;
         for (auto v : init) {
             if (idx < (Width + 63) / 64) {
                 data[idx] = v;
-                umask[idx] = 0;
-                zmask[idx] = 0;
+            } else if (idx < 2 * ((Width + 63) / 64)) {
+                umask[idx - (Width + 63) / 64] = v;
+            } else {
+                zmask[idx - 2 * ((Width + 63) / 64)] = v;
             }
             idx++;
         }
     }
+
+    // to_hex_string: representasi heksadesimal dari bit-vector
+    std::string to_hex_string() const {
+        std::string result;
+        for (std::size_t i = Width; i-- > 0; ) {
+            result += get_bit(i) ? '1' : '0';
+        }
+        // Konversi binary ke hex (simplified: 4 bits per hex digit)
+        static const char* hex = "0123456789abcdef";
+        std::string hex_result;
+        for (std::size_t i = 0; i < Width; i += 4) {
+            int nibble = 0;
+            for (int j = 0; j < 4 && (i + j) < Width; j++) {
+                if (get_bit(i + j)) nibble |= (1 << (3 - j));
+            }
+            hex_result += hex[nibble];
+        }
+        // Jika semua X, tampilkan xx
+        bool all_x = true;
+        for (std::size_t i = 0; i < Width; i++) {
+            if (is_known(i)) { all_x = false; break; }
+        }
+        if (all_x) return std::string((Width + 3) / 4, 'x');
+        return hex_result;
+    }
+
+    // to_bin_string: representasi biner dari bit-vector
+    std::string to_bin_string() const {
+        std::string result;
+        for (std::size_t i = Width; i-- > 0; ) {
+            if (is_z(i)) result += 'z';
+            else if (is_x(i)) result += 'x';
+            else result += (get_bit(i) ? '1' : '0');
+        }
+        return result;
+    }
 };
+
+// 4-state value: 0, 1, X, Z
+enum FourState { F0, F1, FX, FZ };
 
 using Bit = Bits<1>;
 
@@ -258,6 +332,7 @@ struct SignedLogic : Bits<Width> {};
 
 template <std::size_t Width>
 struct Logic : Bits<Width> {
+    using Bits<Width>::operator=;
     Logic<Width>& operator=(const Bits<Width>& o) {
         for (std::size_t i = 0; i < (Width + 63) / 64; i++) {
             this->data[i] = o.data[i];
@@ -268,8 +343,17 @@ struct Logic : Bits<Width> {
     }
 };
 
-// 4-state value: 0, 1, X, Z
-enum FourState { F0, F1, FX, FZ };
+// Stream output operator untuk Logic dan Bit
+template <std::size_t Width>
+inline std::ostream& operator<<(std::ostream& os, const Logic<Width>& v) {
+    os << v.to_hex_string();
+    return os;
+}
+
+inline std::ostream& operator<<(std::ostream& os, const Bit& v) {
+    os << v.to_bin_string();
+    return os;
+}
 
 // Concatenation helper
 template <std::size_t TotalWidth, typename... Args>
@@ -401,15 +485,30 @@ const SYSTEM_TASKS_HPP: &str = r#"#pragma once
 #include <cstdlib>
 #include <string>
 #include <cstdarg>
+#include <sstream>
+#include <iostream>
 
 // System tasks SystemVerilog ($display, $monitor, $dumpfile, $dumpvars, dll).
 namespace svrust::system_tasks {
 
-inline void display(const char* format, ...) {
-    va_list args;
-    va_start(args, format);
-    vprintf(format, args);
-    va_end(args);
+// Helper: cetak satu argumen ke ostream (menggunakan operator<< jika tersedia)
+template <typename T>
+void print_arg(std::ostringstream& oss, const T& val) {
+    oss << val;
+}
+
+// Spesialisasi untuk string literal (hindari double-quote)
+inline void print_arg(std::ostringstream& oss, const char* val) {
+    oss << val;
+}
+
+// Variadic display: cetak format string lalu semua argumen
+template <typename... Args>
+inline void display(const char* format, Args... args) {
+    std::ostringstream oss;
+    oss << format;
+    (print_arg(oss, args), ...);
+    std::cout << oss.str() << std::endl;
 }
 
 inline void monitor(const char* format, ...) {

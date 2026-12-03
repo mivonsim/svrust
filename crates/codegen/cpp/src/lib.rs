@@ -520,8 +520,35 @@ fn generate_statement(
             time_scale: _,
             span: _,
         } => {
-            let args_cpp: Vec<String> =
-                args.iter().map(|a| system_arg_to_cpp(a, signal_names)).collect();
+            // Pisahkan bagian format string dan nilai, lalu interleave:
+            // part0, val0, part1, val1, ..., partN-1, valN-1, partN
+            let mut format_parts: Vec<String> = Vec::new();
+            let mut values: Vec<String> = Vec::new();
+            for arg in args {
+                match arg {
+                    sv_ir::expr::SystemArg::Format(s) => {
+                        for part in split_format(s) {
+                            if !part.is_empty() {
+                                format_parts.push(format!("\"{}\"", part));
+                            }
+                        }
+                    }
+                    sv_ir::expr::SystemArg::Value(e) => {
+                        values.push(expr_to_cpp(e, signal_names));
+                    }
+                }
+            }
+            let mut args_cpp: Vec<String> = Vec::new();
+            let nvals = values.len();
+            for i in 0..nvals {
+                if i < format_parts.len() {
+                    args_cpp.push(format_parts[i].clone());
+                }
+                args_cpp.push(values[i].clone());
+            }
+            if nvals < format_parts.len() {
+                args_cpp.push(format_parts[nvals].clone());
+            }
             let task = match kind {
                 sv_ir::expr::SystemTaskKind::Display => "display",
                 sv_ir::expr::SystemTaskKind::Finish => "finish",
@@ -542,17 +569,12 @@ fn generate_statement(
                 let c = expr_to_cpp(cond, signal_names);
                 kode.push_str(&format!(
                     "{}if ({}) svrust::system_tasks::{}({});\n",
-                    pad,
-                    c,
-                    task,
-                    args_cpp.join(", ")
+                    pad, c, task, args_cpp.join(", ")
                 ));
             } else {
                 kode.push_str(&format!(
                     "{}svrust::system_tasks::{}({});\n",
-                    pad,
-                    task,
-                    args_cpp.join(", ")
+                    pad, task, args_cpp.join(", ")
                 ));
             }
         }
@@ -731,8 +753,41 @@ fn system_arg_to_cpp(
 ) -> String {
     match arg {
         sv_ir::expr::SystemArg::Value(e) => expr_to_cpp(e, signal_names),
-        sv_ir::expr::SystemArg::Format(s) => format!("\"{}\"", s),
+        sv_ir::expr::SystemArg::Format(s) => {
+            // Format string sekarang di-handle oleh split_format di pemanggil
+            // Ini adalah fallback jika dipakai tanpa splitting
+            format!("\"{}\"", s)
+        }
     }
+}
+
+/// Bagi format string di setiap %X specifier (%h, %b, %d, %s)
+/// sehingga bagian-bagian teks dapat diinterleave dengan nilai argumen.
+fn split_format(s: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut start = 0;
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 1 < bytes.len() {
+            match bytes[i + 1] {
+                b'h' | b'b' | b'd' | b's' => {
+                    if i > start {
+                        parts.push(&s[start..i]);
+                    }
+                    start = i + 2;
+                    i = start;
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        i += 1;
+    }
+    if start < bytes.len() {
+        parts.push(&s[start..]);
+    }
+    parts
 }
 
 /// Clear NBA updates vector.

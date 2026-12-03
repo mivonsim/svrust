@@ -1,5 +1,5 @@
 // Tanggung jawab: generate header C++ (.hpp) dari HDL IR per modul.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
@@ -57,6 +57,11 @@ impl HppHeaderGenerator {
         kode.push_str("    void commit();\n\n");
 
         // Ports
+        let port_names: std::collections::HashSet<&str> = design
+            .ports
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect();
         for port in &design.ports {
             let tipe = cpp_type_from_datatype(port.data_type);
             let arah = match port.direction {
@@ -71,8 +76,11 @@ impl HppHeaderGenerator {
             kode.push('\n');
         }
 
-        // Variables
+        // Variables (skip jika nama sama dengan port - output logic adalah port dan variabel sekaligus)
         for var in &design.variables {
+            if port_names.contains(var.name.as_str()) {
+                continue;
+            }
             let tipe = cpp_type_from_datatype(var.data_type);
             kode.push_str(&format!("    {} {};\n", tipe, var.name));
         }
