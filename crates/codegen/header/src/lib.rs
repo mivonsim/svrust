@@ -190,8 +190,8 @@ mod tests {
         assert!(output.kode_hpp.contains("#pragma once"));
         assert!(output.kode_hpp.contains("#include <svrust/runtime.hpp>"));
         assert!(output.kode_hpp.contains("class top"));
-        assert!(output.kode_hpp.contains("void initialize();"));
-        assert!(output.kode_hpp.contains("void evaluate();"));
+        assert!(output.kode_hpp.contains("int evaluate_seg0();"));
+        assert!(output.kode_hpp.contains("int evaluate_dispatch(int seg);"));
         assert!(output.kode_hpp.contains("void commit();"));
     }
 }

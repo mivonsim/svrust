@@ -97,9 +97,9 @@ fn codegen_produksi_cpp_dengan_port_dan_variabel() {
     let output = gen.generate_one(&design).expect("generate");
 
     // Harus mengandung class definition
-    assert!(output.kode_cpp.contains("void top::initialize()"));
-    assert!(output.kode_cpp.contains("void top::evaluate()"));
-    assert!(output.kode_cpp.contains("void top::commit()"));
+    assert!(output.kode_cpp.contains("void svrust::generated::top::initialize()"));
+    assert!(output.kode_cpp.contains("int svrust::generated::top::evaluate_seg0()"));
+    assert!(output.kode_cpp.contains("void svrust::generated::top::commit()"));
 
     // Header berisi class definition dan variable declarations.
     let hpp_gen = sv_codegen_header::HppHeaderGenerator::baru();

@@ -1105,9 +1105,9 @@ mod tests {
         let output = gen.generate_one(&design).expect("generate");
 
         // .cpp hanya berisi implementasi method, bukan class definition
-        assert!(output.kode_cpp.contains("void top::initialize()"));
-        assert!(output.kode_cpp.contains("void top::evaluate()"));
-        assert!(output.kode_cpp.contains("void top::commit()"));
+        assert!(output.kode_cpp.contains("void svrust::generated::top::initialize()"));
+        assert!(output.kode_cpp.contains("int svrust::generated::top::evaluate_seg0()"));
+        assert!(output.kode_cpp.contains("void svrust::generated::top::commit()"));
         assert!(output.kode_cpp.contains("#include <svrust/runtime.hpp>"));
         assert!(output.kode_cpp.contains("#include \"modules/top.hpp\""));
     }
