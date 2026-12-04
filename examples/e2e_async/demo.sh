@@ -2,7 +2,7 @@
 # Tanggung jawab: demo e2e async reset event gabungan dan keyword `always` polos.
 set -e
 cd "$(dirname "$0")/../.."
-SV="cargo run -q -p svrust --"
+SV="./target/debug/svrust"
 
 # Cek satu baris keluaran persis seperti ekspektasi.
 cek() {

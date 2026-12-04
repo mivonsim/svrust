@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/../.."
 
 RTL_DIR=examples/e2e_task_ff/rtl
-SV="cargo run -q -p svrust --"
+SV="./target/debug/svrust"
 
 echo "=== 1. check (parse + elaborate) ==="
 $SV check --rtl $RTL_DIR/tb_task_ff.sv --top tb_task_ff

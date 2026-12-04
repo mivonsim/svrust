@@ -311,6 +311,46 @@ impl CppSourceGenerator {
         kode.push_str("    nba_updates_.clear();\n");
         kode.push_str("}\n\n");
 
+        // dump() - automatic signal tracing
+        kode.push_str(&format!("void svrust::generated::{}::dump() const {{\n", nama_modul));
+        // Ports
+        for port in &design.ports {
+            let tipe = cpp_type_from_datatype(port.data_type);
+            let is_bit = port.data_type.width == 1;
+            if is_bit {
+                kode.push_str(&format!(
+                    "    std::cout << \"{} = \" << svrust::system_tasks::format_bin({}) << std::endl;\n",
+                    port.name, port.name
+                ));
+            } else {
+                kode.push_str(&format!(
+                    "    std::cout << \"{} = \" << svrust::system_tasks::format_hex({}) << std::endl;\n",
+                    port.name, port.name
+                ));
+            }
+        }
+        // Variables (non-port)
+        for var in &design.variables {
+            if port_names.contains(var.name.as_str()) {
+                continue;
+            }
+            let tipe = cpp_type_from_datatype(var.data_type);
+            let is_bit = var.data_type.width == 1;
+            if is_bit {
+                kode.push_str(&format!(
+                    "    std::cout << \"{} = \" << svrust::system_tasks::format_bin({}) << std::endl;\n",
+                    var.name, var.name
+                ));
+            } else {
+                kode.push_str(&format!(
+                    "    std::cout << \"{} = \" << svrust::system_tasks::format_hex({}) << std::endl;\n",
+                    var.name, var.name
+                ));
+            }
+        }
+        kode.push_str("    std::cout << \"===================\" << std::endl;\n");
+        kode.push_str("}\n\n");
+
         Ok(CppModuleOutput {
             nama_modul: nama_modul.clone(),
             kode_cpp: kode,

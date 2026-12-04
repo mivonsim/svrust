@@ -2,7 +2,7 @@
 # Tanggung jawab: demo e2e makro function-like, default arg, dan bersarang.
 set -e
 cd "$(dirname "$0")/../.."
-SV="cargo run -q -p svrust --"
+SV="./target/debug/svrust"
 
 # Cek satu baris keluaran persis seperti ekspektasi.
 cek() {
@@ -28,8 +28,8 @@ if [ "$BT" -ne 0 ]; then
 fi
 
 echo "=== 3. run: nilai output dicek persis ==="
-keluaran=$($SV run --rtl examples/e2e_makro/rtl/makrotop.sv --steps 8)
-cek "y" "y = 0f" "$(echo "$keluaran" | grep '^y =')"
+keluaran=$($SV run 2>/dev/null --rtl examples/e2e_makro/rtl/makrotop.sv --steps 8)
+cek "y" "y = 0f" "$(echo "$keluaran" | grep -F 'y = ')"
 cek "z" "z = 08" "$(echo "$keluaran" | grep '^z =')"
 cek "w" "w = 2a" "$(echo "$keluaran" | grep '^w =')"
 

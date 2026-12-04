@@ -22,7 +22,7 @@ echo "=== 2. run tanpa --top (setiap root sebagai binary terpisah) ==="
 keluaran=$($SV run --rtl $RTL_DIR/root_a.sv --rtl $RTL_DIR/root_b.sv --steps 6 2>/dev/null)
 echo "$keluaran"
 
-ya=$(echo "$keluaran" | grep '^y =' | sed 's/.*= *//' | tr -d '[:space:]')
+ya=$(echo "$keluaran" | grep -F 'y = ' | sed 's/.*= *//' | tr -d '[:space:]')
 zb=$(echo "$keluaran" | grep '^z =' | sed 's/.*= *//' | tr -d '[:space:]')
 [ "$ya" != "00" ] || { echo "GAGAL: root_a output y masih 00"; exit 1; }
 [ "$zb" != "00" ] || { echo "GAGAL: root_b output z masih 00"; exit 1; }

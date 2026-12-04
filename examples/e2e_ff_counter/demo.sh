@@ -7,7 +7,7 @@ set -e
 cd "$(dirname "$0")/../.."
 
 RTL_DIR=examples/e2e_ff_counter/rtl
-SV="cargo run -q -p svrust --"
+SV="./target/debug/svrust"
 
 echo "=== 1. check (parse + elaborate) ==="
 $SV check --rtl $RTL_DIR/tb_ff_counter.sv --top tb_ff_counter

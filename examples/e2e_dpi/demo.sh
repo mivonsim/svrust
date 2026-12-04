@@ -8,7 +8,7 @@ set -e
 cd "$(dirname "$0")/../.."
 
 RTL_DIR=examples/e2e_dpi/rtl
-SV="cargo run -q -p svrust --"
+SV="./target/debug/svrust"
 
 echo "=== 1. check (parse + elaborate deklarasi DPI-C import/export) ==="
 $SV check --rtl $RTL_DIR/tb_dpi.sv --top tb_dpi

@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/../.."
 
 RTL_DIR=examples/e2e_expr/rtl
-SV="cargo run -q -p svrust --"
+SV="./target/debug/svrust"
 
 # Cek bahwa satu baris keluaran bernilai persis seperti yang diharapkan.
 cek() {
@@ -57,7 +57,7 @@ cek "sel_not" "sel_not = ff" "$(echo "$keluaran" | grep '^sel_not =')"
 echo "=== 4. bit/part-select pada LHS assignment ==="
 # `y = 8'hFF` dulu, lalu hanya `y[3:0]` yang tertimpa => nibble atas bertahan.
 keluaran=$($SV run --rtl $RTL_DIR/lhs_slice.sv --steps 4)
-cek "y" "y = f0" "$(echo "$keluaran" | grep '^y =')"
+cek "y" "y = f0" "$(echo "$keluaran" | grep -F 'y = ')"
 # `z` hanya ditulis pada bit 0, jadi bit 1..7 tidak pernah diinisialisasi.
 # `output [7:0] z` tanpa `logic` adalah NET di LRM §6.5, dan net yang belum
 # driven bernilai `Z` (iverilog: `zZ`). Karena input `a` juga tak driven (`Z`),

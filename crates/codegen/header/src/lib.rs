@@ -83,7 +83,9 @@ impl HppHeaderGenerator {
             kode.push_str(&format!("    int evaluate_seg{}();\n", i));
         }
         kode.push_str("    int evaluate_dispatch(int seg);\n");
-        kode.push_str("    void commit();\n\n");
+        kode.push_str("    void commit();\n");
+        kode.push_str("    // Automatic signal tracing for demos without $display\n");
+        kode.push_str("    void dump() const;\n\n");
 
         // Ports
         let port_names: std::collections::HashSet<&str> = design

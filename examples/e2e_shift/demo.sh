@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")/../.."
 
 RTL_DIR=examples/e2e_shift/rtl
-SV="cargo run -q -p svrust --"
+SV="./target/debug/svrust"
 
 cek() {
   nama="$1"

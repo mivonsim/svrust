@@ -61,6 +61,8 @@ int main(int argc, char** argv) {{
             svrust::Scheduler::instance().advance_delta();
         }}
     }}
+    // Automatic signal tracing after simulation ends
+    top.dump();
     return 0;
 }}
 "#,

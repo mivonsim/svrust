@@ -7,7 +7,7 @@ set -e
 cd "$(dirname "$0")/../.."
 
 RTL_DIR=examples/e2e_scheduler_seq/rtl
-SV="cargo run -q -p svrust --"
+SV="./target/debug/svrust"
 
 echo "=== 1. check (parse + elaborate) ==="
 $SV check --rtl $RTL_DIR/tb_sched_seq.sv --top tb_sched_seq

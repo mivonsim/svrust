@@ -2,7 +2,7 @@
 # Tanggung jawab: demo e2e generate for (LRM §27) dengan instans berindeks genvar.
 set -e
 cd "$(dirname "$0")/../.."
-SV="cargo run -q -p svrust --"
+SV="./target/debug/svrust"
 RTL="examples/e2e_generate/rtl/tb_gen.sv"
 
 # Cek satu baris keluaran persis seperti ekspektasi.
