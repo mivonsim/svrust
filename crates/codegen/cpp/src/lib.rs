@@ -168,6 +168,46 @@ impl CppSourceGenerator {
             ));
             kode.push_str("    nba_updates_.clear();\n");
 
+            // Simpan nilai sensitivity di awal seg0 (untuk deteksi perubahan di seg berikutnya)
+            if seg_idx == 0 {
+                for proc in &design.processes {
+                    if proc.kind != sv_ir::process::ProcessKind::Sequential {
+                        continue;
+                    }
+                    for sens in &proc.sensitivity {
+                        let sig_name = signal_names.get(&sens.signal).unwrap_or(&"unknown".to_string()).clone();
+                        kode.push_str(&format!("    prev_values_[\"{}\"] = {}.to_bin_string();\n", sig_name, sig_name));
+                    }
+                }
+            }
+
+            // Saat seg > 0, cek sensitivity untuk sequential processes
+            if seg_idx > 0 {
+                for proc in &design.processes {
+                    if proc.kind != sv_ir::process::ProcessKind::Sequential {
+                        continue;
+                    }
+                    if proc.sensitivity.is_empty() {
+                        continue;
+                    }
+                    let sens_checks: Vec<String> = proc.sensitivity.iter().map(|sens| {
+                        let sig_name = signal_names.get(&sens.signal).unwrap_or(&"unknown".to_string()).clone();
+                        format!("{}.to_bin_string() != prev_values_[\"{}\"]", sig_name, sig_name)
+                    }).collect();
+                    if !sens_checks.is_empty() {
+                        kode.push_str(&format!("    if ({}) {{\n", sens_checks.join(" || ")));
+                        for sens in &proc.sensitivity {
+                            let sig_name = signal_names.get(&sens.signal).unwrap_or(&"unknown".to_string()).clone();
+                            kode.push_str(&format!("        prev_values_[\"{}\"] = {}.to_bin_string();\n", sig_name, sig_name));
+                        }
+                        for stmt in &proc.body {
+                            generate_statement(&mut kode, stmt, &signal_names, 2)?;
+                        }
+                        kode.push_str("    }\n");
+                    }
+                }
+            }
+
             // Continuous assignment dengan resolved wired-AND/OR (hanya di seg0)
             let mut continuous_handled: std::collections::HashSet<u32> = std::collections::HashSet::new();
             if seg_idx == 0 {
